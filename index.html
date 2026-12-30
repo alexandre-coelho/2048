@@ -269,7 +269,7 @@
       width: var(--cell-size);
       height: var(--cell-size);
       border-radius: 4px;
-      transition: transform 105ms cubic-bezier(0.2, 0.9, 0.3, 1);
+      transition: transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
       will-change: transform;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
@@ -295,7 +295,7 @@
 
     /* Animação de surgimento (novo bloco) - rápida e discreta */
     .tile-new .tile-inner {
-      animation: appear 110ms ease-out 30ms backwards;
+      animation: appear 150ms ease-out 40ms backwards;
     }
 
     @keyframes appear {
@@ -315,7 +315,7 @@
     }
 
     .tile-merged .tile-inner {
-      animation: pop 95ms ease-out 0ms backwards;
+      animation: pop 130ms ease-out 0ms backwards;
     }
 
     @keyframes pop {
@@ -1258,10 +1258,10 @@
           tileContainerEl.appendChild(newElementsFragment);
         }
 
-        // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 105ms
+        // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 150ms
         if (newMergingOut.length > 0) {
           mergingElements = newMergingOut;
-          mergeCleanupTimer = setTimeout(flushMergingElements, 115);
+          mergeCleanupTimer = setTimeout(flushMergingElements, 160);
         }
 
         scoreEl.textContent = state.score;
@@ -1373,7 +1373,7 @@
       const MANIFEST_FILE_CONTENT = JSON.stringify({
         name: "2048",
         short_name: "2048",
-        description: "2048 offline sem anúncios",
+        description: "2048",
         start_url: "./index.html",
         scope: "./",
         display: "standalone",
@@ -1384,7 +1384,7 @@
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-offline-v5";',
+        'const CACHE_NAME = "2048-v7";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',

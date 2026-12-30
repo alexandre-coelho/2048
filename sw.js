@@ -1,7 +1,7 @@
 /*
  * Service Worker — Cache-First estrito (sem revalidação em segundo plano)
  */
-const CACHE_NAME = '2048-v6';
+const CACHE_NAME = '2048-v7';
 const ASSETS = [
   './',
   './index.html',
