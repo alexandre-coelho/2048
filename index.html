@@ -270,7 +270,7 @@
       width: var(--cell-size);
       height: var(--cell-size);
       border-radius: 4px;
-      transition: transform 110ms ease-in-out;
+      transition: transform 60ms ease-in-out;
       will-change: transform;
       z-index: 2;
     }
@@ -290,7 +290,7 @@
 
     /* Animação de surgimento (novo bloco) */
     .tile-new .tile-inner {
-      animation: appear 180ms ease 90ms backwards;
+      animation: appear 90ms ease 40ms backwards;
     }
 
     @keyframes appear {
@@ -310,7 +310,7 @@
     }
 
     .tile-merged .tile-inner {
-      animation: pop 190ms ease 90ms backwards;
+      animation: pop 100ms ease 40ms backwards;
     }
 
     @keyframes pop {
@@ -354,7 +354,7 @@
       justify-content: center;
       text-align: center;
       padding: 20px;
-      animation: fade-in 300ms ease both;
+      animation: fade-in 80ms ease both;
       backdrop-filter: blur(2px);
       -webkit-backdrop-filter: blur(2px);
     }
