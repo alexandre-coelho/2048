@@ -22,7 +22,7 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="description" content="Jogo 2048 clássico, sem anúncios e 100% offline para iOS e Desktop.">
 
-  <!-- Os links de apple-touch-icon e manifest são injetados dinamicamente abaixo via Data URI -->
+  <!-- Ícones gerados dinamicamente via Data URI e manifesto externo fixo -->
   <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180">
   <link id="app-favicon" rel="icon" type="image/png">
   <link rel="manifest" href="./manifest.json">
@@ -224,7 +224,7 @@
     }
 
     /* =====================================================================
-       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS)
+       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS + ANIMAÇÃO FLUIDA)
        ===================================================================== */
     .game-container {
       position: relative;
@@ -233,7 +233,7 @@
       padding: var(--gap);
       background: var(--grid-bg);
       border-radius: 8px;
-      touch-action: none; /* Essencial para iOS Safari: impede scroll/zoom no tabuleiro */
+      touch-action: none;
       -ms-touch-action: none;
       cursor: default;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -341,7 +341,7 @@
     .tile-super .tile-inner { background: #3c3a32; color: #f9f6f2; font-size: calc(var(--cell-size) * 0.27); }
 
     /* =====================================================================
-       MENSAGENS DE VITÓRIA / FIM DE JOGO
+       MENSAGENS DE VITÓRIA / FIM DE JOGO (RÁPIDAS)
        ===================================================================== */
     .game-message {
       display: none;
@@ -736,7 +736,7 @@
       "use strict";
 
       /* =====================================================================
-         1. GERAÇÃO DINÂMICA DO APPLE-TOUCH-ICON (180x180) E MANIFEST DATA-URI
+         1. GERAÇÃO DINÂMICA DO APPLE-TOUCH-ICON (180x180)
          ===================================================================== */
       function generateAppIconDataURL(size) {
         const canvas = document.createElement("canvas");
@@ -744,18 +744,15 @@
         canvas.height = size;
         const ctx = canvas.getContext("2d");
 
-        // Fundo dourado clássico #edc22e com cantos suaves (iOS aplica máscara)
         ctx.fillStyle = "#edc22e";
         ctx.fillRect(0, 0, size, size);
 
-        // Brilho sutil superior
         const grad = ctx.createLinearGradient(0, 0, 0, size);
         grad.addColorStop(0, "rgba(255, 255, 255, 0.16)");
         grad.addColorStop(1, "rgba(0, 0, 0, 0.06)");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, size, size);
 
-        // Texto "2048" centralizado
         ctx.fillStyle = "#f9f6f2";
         ctx.font = `800 ${Math.round(size * 0.31)}px "Helvetica Neue", Arial, sans-serif`;
         ctx.textAlign = "center";
@@ -766,28 +763,10 @@
       }
 
       const icon180 = generateAppIconDataURL(180);
-      const icon512 = generateAppIconDataURL(512);
-
-      document.getElementById("apple-touch-icon").href = icon180;
-      document.getElementById("app-favicon").href = icon180;
-
-      const manifestObject = {
-        name: "2048 Clássico",
-        short_name: "2048",
-        description: "Jogo 2048 clássico, sem anúncios e 100% offline.",
-        start_url: "./",
-        display: "standalone",
-        orientation: "portrait",
-        background_color: "#faf8ef",
-        theme_color: "#faf8ef",
-        icons: [
-          { src: icon180, sizes: "180x180", type: "image/png" },
-          { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-        ]
-      };
-
-      const manifestDataURI = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObject));
-      document.getElementById("app-manifest").href = manifestDataURI;
+      const appleTouchIcon = document.getElementById("apple-touch-icon");
+      const appFavicon = document.getElementById("app-favicon");
+      if (appleTouchIcon) appleTouchIcon.href = icon180;
+      if (appFavicon) appFavicon.href = icon180;
 
       /* =====================================================================
          2. ARMAZENAMENTO LOCAL SEGURO (localStorage + fallback em memória)
@@ -1149,7 +1128,7 @@
       }
 
       /* =====================================================================
-         4. RENDERIZAÇÃO E ANIMAÇÕES DE DESLIZAMENTO
+         4. RENDERIZAÇÃO E ANIMAÇÕES FLUIDAS (GPU translate3d + DUPLO rAF)
          ===================================================================== */
       function getBoardMetrics() {
         const computed = window.getComputedStyle(gameContainerEl);
@@ -1179,7 +1158,6 @@
 
         if (tile.previousPosition) {
           setTilePosition(wrapper, tile.previousPosition.x, tile.previousPosition.y, step);
-          // Duplo rAF: força o WebKit a pintar a posição inicial antes de animar
           window.requestAnimationFrame(() => {
             window.requestAnimationFrame(() => {
               setTilePosition(wrapper, tile.x, tile.y, step);
@@ -1230,7 +1208,6 @@
           showScoreAddition(scoreGained);
         }
 
-        // Mensagem de estado
         gameMessageEl.classList.remove("game-won", "game-over");
         keepPlayingBtn.style.display = "none";
 
@@ -1245,7 +1222,7 @@
       }
 
       /* =====================================================================
-         5. CONTROLES: TECLADO (SETAS / WASD) E GESTOS TOUCH (iOS SAFARI)
+         5. CONTROLES: TECLADO (SETAS / WASD) E SWIPE IMEDIATO NO TOUCHMOVE
          ===================================================================== */
       const KEY_MAP = {
         ArrowUp: 0,    w: 0, W: 0,
@@ -1269,7 +1246,6 @@
         }
       });
 
-      // Swipe imediato no touchmove (estilo play2048.co, sem esperar tirar o dedo)
       let touchStartX = 0;
       let touchStartY = 0;
       let touchActive = false;
@@ -1292,7 +1268,7 @@
         const absDy = Math.abs(dy);
 
         if (Math.max(absDx, absDy) >= SWIPE_THRESHOLD) {
-          touchActive = false; // Garante apenas 1 movimento por deslize
+          touchActive = false;
           const direction = absDx > absDy ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
           move(direction);
         }
@@ -1306,13 +1282,11 @@
         touchActive = false;
       }, { passive: true });
 
-      // Botões principais
       newGameBtn.addEventListener("click", restart);
       retryBtn.addEventListener("click", restart);
       keepPlayingBtn.addEventListener("click", keepPlaying);
       undoBtn.addEventListener("click", undo);
 
-      // Reajusta posições dos blocos ao rotacionar o iPhone/iPad
       let resizeTimer;
       window.addEventListener("resize", () => {
         clearTimeout(resizeTimer);
@@ -1333,18 +1307,20 @@
       const toastEl = document.getElementById("toast");
 
       const MANIFEST_FILE_CONTENT = JSON.stringify({
-        name: "2048 Clássico",
+        name: "2048",
         short_name: "2048",
-        description: "Jogo 2048 clássico, sem anúncios e 100% offline.",
+        description: "2048 offline sem anúncios",
         start_url: "./index.html",
+        scope: "./",
         display: "standalone",
         orientation: "portrait",
         background_color: "#faf8ef",
-        theme_color: "#faf8ef"
+        theme_color: "#faf8ef",
+        lang: "pt-BR"
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-offline-v1";',
+        'const CACHE_NAME = "2048-offline-v3";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',
@@ -1364,8 +1340,20 @@
         "});",
         "",
         'self.addEventListener("fetch", (event) => {',
+        '  if (event.request.method !== "GET") return;',
         "  event.respondWith(",
-        "    caches.match(event.request).then((cached) => cached || fetch(event.request))",
+        "    caches.match(event.request, { ignoreSearch: true }).then((cached) => {",
+        "      if (cached) return cached;",
+        "      return fetch(event.request)",
+        "        .then((response) => {",
+        '          if (response && response.status === 200 && response.type === "basic") {',
+        "            const copy = response.clone();",
+        "            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));",
+        "          }",
+        "          return response;",
+        "        })",
+        '        .catch(() => caches.match("./index.html"));',
+        "    })",
         "  );",
         "});"
       ].join("\n");
@@ -1454,11 +1442,11 @@
     })();
   </script>
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', {
-          scope: './',
-          updateViaCache: 'all'
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", {
+          scope: "./",
+          updateViaCache: "all"
         }).catch(() => {});
       });
     }
