@@ -224,7 +224,7 @@
     }
 
     /* =====================================================================
-       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS + ANIMAÇÃO FLUIDA)
+       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS + ANIMAÇÃO SUTIL)
        ===================================================================== */
     .game-container {
       position: relative;
@@ -269,7 +269,7 @@
       width: var(--cell-size);
       height: var(--cell-size);
       border-radius: 4px;
-      transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 80ms cubic-bezier(0.2, 0.9, 0.3, 1);
       will-change: transform;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
@@ -289,15 +289,15 @@
       font-size: calc(var(--cell-size) * 0.48);
     }
 
-    /* Animação de surgimento (novo bloco) */
+    /* Animação de surgimento (novo bloco) - rápida e discreta */
     .tile-new .tile-inner {
-      animation: appear 140ms cubic-bezier(0.22, 1, 0.36, 1) 45ms backwards;
+      animation: appear 95ms ease-out 20ms backwards;
     }
 
     @keyframes appear {
       0% {
         opacity: 0;
-        transform: scale(0);
+        transform: scale(0.6);
       }
       100% {
         opacity: 1;
@@ -305,21 +305,21 @@
       }
     }
 
-    /* Animação de fusão (pop com leve efeito de mola) */
+    /* Animação de fusão (pop sutil, quase imperceptível e sem atraso) */
     .tile-merged {
       z-index: 20;
     }
 
     .tile-merged .tile-inner {
-      animation: pop 155ms cubic-bezier(0.34, 1.56, 0.64, 1) 45ms backwards;
+      animation: pop 85ms ease-out 0ms backwards;
     }
 
     @keyframes pop {
       0% {
-        transform: scale(0.8);
+        transform: scale(0.96);
       }
       50% {
-        transform: scale(1.16);
+        transform: scale(1.06);
       }
       100% {
         transform: scale(1);
@@ -1128,7 +1128,7 @@
       }
 
       /* =====================================================================
-         4. RENDERIZAÇÃO E ANIMAÇÕES FLUIDAS (GPU translate3d + DUPLO rAF)
+         4. RENDERIZAÇÃO E ANIMAÇÕES FLUIDAS (translate3d + REFLOW ÚNICO)
          ===================================================================== */
       function getBoardMetrics() {
         const computed = window.getComputedStyle(gameContainerEl);
@@ -1144,7 +1144,7 @@
         el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
       }
 
-      function createTileElement(tile, step) {
+      function createTileElement(tile, step, pendingMoves) {
         const wrapper = document.createElement("div");
         const valueClass = tile.value <= 2048 ? `tile-${tile.value}` : "tile-super";
         wrapper.className = `tile ${valueClass}`;
@@ -1158,11 +1158,7 @@
 
         if (tile.previousPosition) {
           setTilePosition(wrapper, tile.previousPosition.x, tile.previousPosition.y, step);
-          window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => {
-              setTilePosition(wrapper, tile.x, tile.y, step);
-            });
-          });
+          pendingMoves.push({ el: wrapper, x: tile.x, y: tile.y });
         } else {
           setTilePosition(wrapper, tile.x, tile.y, step);
         }
@@ -1182,7 +1178,8 @@
 
       function render(scoreGained) {
         const { step } = getBoardMetrics();
-        tileContainerEl.innerHTML = "";
+        const pendingMoves = [];
+        const fragment = document.createDocumentFragment();
 
         for (let x = 0; x < SIZE; x++) {
           for (let y = 0; y < SIZE; y++) {
@@ -1192,11 +1189,23 @@
             if (tile.mergedFrom) {
               tile.mergedFrom.forEach((srcTile) => {
                 const srcCopy = Object.assign({}, srcTile, { mergedFrom: null, isNew: false });
-                tileContainerEl.appendChild(createTileElement(srcCopy, step));
+                fragment.appendChild(createTileElement(srcCopy, step, pendingMoves));
               });
             }
 
-            tileContainerEl.appendChild(createTileElement(tile, step));
+            fragment.appendChild(createTileElement(tile, step, pendingMoves));
+          }
+        }
+
+        tileContainerEl.innerHTML = "";
+        tileContainerEl.appendChild(fragment);
+
+        // Força o navegador a registrar a posição inicial e dispara todos os deslizes juntos sem atraso de rAF duplo
+        if (pendingMoves.length > 0) {
+          void tileContainerEl.offsetWidth;
+          for (let i = 0; i < pendingMoves.length; i++) {
+            const m = pendingMoves[i];
+            setTilePosition(m.el, m.x, m.y, step);
           }
         }
 
@@ -1249,7 +1258,7 @@
       let touchStartX = 0;
       let touchStartY = 0;
       let touchActive = false;
-      const SWIPE_THRESHOLD = 22;
+      const SWIPE_THRESHOLD = 20;
 
       gameContainerEl.addEventListener("touchstart", (event) => {
         if (event.touches.length > 1) return;
@@ -1320,7 +1329,7 @@
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-offline-v3";',
+        'const CACHE_NAME = "2048-offline-v4";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',
