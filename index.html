@@ -315,17 +315,23 @@
     }
 
     .tile-merged .tile-inner {
-      animation: pop 170ms ease-out 0ms backwards;
+      animation: pop 180ms ease-out 185ms backwards;
     }
 
     @keyframes pop {
       0% {
-        transform: scale(0.96);
+        opacity: 0;
+        transform: scale(0.75);
+      }
+      20% {
+        opacity: 1;
       }
       50% {
-        transform: scale(1.06);
+        opacity: 1;
+        transform: scale(1.12);
       }
       100% {
+        opacity: 1;
         transform: scale(1);
       }
     }
@@ -688,7 +694,7 @@
         </svg>
         Instalar no iOS / Offline
       </button>
-      <div><span class="offline-badge" id="version-badge">Versão v8</span></div>
+      <div><span class="offline-badge" id="version-badge">Versão v9</span></div>
     </footer>
   </div>
 
@@ -1261,7 +1267,7 @@
         // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 200ms
         if (newMergingOut.length > 0) {
           mergingElements = newMergingOut;
-          mergeCleanupTimer = setTimeout(flushMergingElements, 210);
+          mergeCleanupTimer = setTimeout(flushMergingElements, 215);
         }
 
         scoreEl.textContent = state.score;
@@ -1384,7 +1390,7 @@
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-v8";',
+        'const CACHE_NAME = "2048-v9";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',
