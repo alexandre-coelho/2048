@@ -269,7 +269,7 @@
       width: var(--cell-size);
       height: var(--cell-size);
       border-radius: 4px;
-      transition: transform 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+      transition: transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1);
       will-change: transform;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
@@ -295,7 +295,7 @@
 
     /* Animação de surgimento (novo bloco) - rápida e discreta */
     .tile-new .tile-inner {
-      animation: appear 150ms ease-out 40ms backwards;
+      animation: appear 200ms ease-out 60ms backwards;
     }
 
     @keyframes appear {
@@ -315,7 +315,7 @@
     }
 
     .tile-merged .tile-inner {
-      animation: pop 130ms ease-out 0ms backwards;
+      animation: pop 170ms ease-out 0ms backwards;
     }
 
     @keyframes pop {
@@ -688,7 +688,7 @@
         </svg>
         Instalar no iOS / Offline
       </button>
-      <div><span class="offline-badge">100% offline • Sem anúncios • Progresso salvo no dispositivo</span></div>
+      <div><span class="offline-badge" id="version-badge">Versão v8</span></div>
     </footer>
   </div>
 
@@ -1258,10 +1258,10 @@
           tileContainerEl.appendChild(newElementsFragment);
         }
 
-        // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 150ms
+        // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 200ms
         if (newMergingOut.length > 0) {
           mergingElements = newMergingOut;
-          mergeCleanupTimer = setTimeout(flushMergingElements, 160);
+          mergeCleanupTimer = setTimeout(flushMergingElements, 210);
         }
 
         scoreEl.textContent = state.score;
@@ -1384,7 +1384,7 @@
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-v7";',
+        'const CACHE_NAME = "2048-v8";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',
