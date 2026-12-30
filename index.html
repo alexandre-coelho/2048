@@ -224,7 +224,7 @@
     }
 
     /* =====================================================================
-       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS + ANIMAÇÃO SUTIL)
+       TABULEIRO 4x4 E BLOCOS (CORES CLÁSSICAS ORIGINAIS + DOM REUTILIZADO)
        ===================================================================== */
     .game-container {
       position: relative;
@@ -269,11 +269,15 @@
       width: var(--cell-size);
       height: var(--cell-size);
       border-radius: 4px;
-      transition: transform 80ms cubic-bezier(0.2, 0.9, 0.3, 1);
+      transition: transform 105ms cubic-bezier(0.2, 0.9, 0.3, 1);
       will-change: transform;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       z-index: 2;
+    }
+
+    .tile.tile-merging-out {
+      z-index: 1;
     }
 
     .tile-inner {
@@ -291,7 +295,7 @@
 
     /* Animação de surgimento (novo bloco) - rápida e discreta */
     .tile-new .tile-inner {
-      animation: appear 95ms ease-out 20ms backwards;
+      animation: appear 110ms ease-out 30ms backwards;
     }
 
     @keyframes appear {
@@ -311,7 +315,7 @@
     }
 
     .tile-merged .tile-inner {
-      animation: pop 85ms ease-out 0ms backwards;
+      animation: pop 95ms ease-out 0ms backwards;
     }
 
     @keyframes pop {
@@ -823,6 +827,11 @@
 
       let previousSnapshot = null;
 
+      // Controle de elementos DOM reutilizados (sem innerHTML vazio a cada jogada)
+      const tileElements = new Map();
+      let mergingElements = [];
+      let mergeCleanupTimer = null;
+
       // Elementos do DOM
       const scoreEl = document.getElementById("score");
       const bestScoreEl = document.getElementById("best-score");
@@ -1092,7 +1101,7 @@
           }
 
           saveGame();
-          render(scoreGained);
+          render(scoreGained, false);
         }
       }
 
@@ -1105,7 +1114,7 @@
         state.keepPlaying = previousSnapshot.keepPlaying;
         previousSnapshot = null;
         saveGame();
-        render(0);
+        render(0, true);
       }
 
       function restart() {
@@ -1118,17 +1127,17 @@
         addRandomTile();
         addRandomTile();
         saveGame();
-        render(0);
+        render(0, true);
       }
 
       function keepPlaying() {
         state.keepPlaying = true;
         saveGame();
-        render(0);
+        render(0, false);
       }
 
       /* =====================================================================
-         4. RENDERIZAÇÃO E ANIMAÇÕES FLUIDAS (translate3d + REFLOW ÚNICO)
+         4. RENDERIZAÇÃO COM REÚSO DE DOM (MÁXIMA FLUIDEZ NO iOS SAFARI)
          ===================================================================== */
       function getBoardMetrics() {
         const computed = window.getComputedStyle(gameContainerEl);
@@ -1144,7 +1153,7 @@
         el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
       }
 
-      function createTileElement(tile, step, pendingMoves) {
+      function createTileElement(tile, step) {
         const wrapper = document.createElement("div");
         const valueClass = tile.value <= 2048 ? `tile-${tile.value}` : "tile-super";
         wrapper.className = `tile ${valueClass}`;
@@ -1156,14 +1165,27 @@
         inner.textContent = tile.value;
         wrapper.appendChild(inner);
 
-        if (tile.previousPosition) {
-          setTilePosition(wrapper, tile.previousPosition.x, tile.previousPosition.y, step);
-          pendingMoves.push({ el: wrapper, x: tile.x, y: tile.y });
-        } else {
-          setTilePosition(wrapper, tile.x, tile.y, step);
-        }
-
+        setTilePosition(wrapper, tile.x, tile.y, step);
         return wrapper;
+      }
+
+      function flushMergingElements() {
+        if (mergeCleanupTimer) {
+          clearTimeout(mergeCleanupTimer);
+          mergeCleanupTimer = null;
+        }
+        while (mergingElements.length > 0) {
+          const el = mergingElements.pop();
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }
+      }
+
+      function clearAllTileElements() {
+        flushMergingElements();
+        tileElements.forEach((el) => {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        });
+        tileElements.clear();
       }
 
       function showScoreAddition(addition) {
@@ -1176,37 +1198,70 @@
         }, 620);
       }
 
-      function render(scoreGained) {
+      function render(scoreGained, resetAll) {
         const { step } = getBoardMetrics();
-        const pendingMoves = [];
-        const fragment = document.createDocumentFragment();
+
+        if (resetAll) {
+          clearAllTileElements();
+        } else {
+          // Remove instantaneamente peças antigas de fusões anteriores caso o usuário deslize muito rápido
+          flushMergingElements();
+        }
+
+        const activeIds = new Set();
+        const newMergingOut = [];
+        const newElementsFragment = document.createDocumentFragment();
 
         for (let x = 0; x < SIZE; x++) {
           for (let y = 0; y < SIZE; y++) {
             const tile = state.grid[x][y];
             if (!tile) continue;
 
+            activeIds.add(tile.id);
+
+            // Se foi uma fusão, reaproveita os 2 elementos de origem para deslizarem até o ponto de encontro
             if (tile.mergedFrom) {
               tile.mergedFrom.forEach((srcTile) => {
-                const srcCopy = Object.assign({}, srcTile, { mergedFrom: null, isNew: false });
-                fragment.appendChild(createTileElement(srcCopy, step, pendingMoves));
+                const srcEl = tileElements.get(srcTile.id);
+                if (srcEl) {
+                  tileElements.delete(srcTile.id);
+                  srcEl.classList.remove("tile-new", "tile-merged");
+                  srcEl.classList.add("tile-merging-out");
+                  setTilePosition(srcEl, tile.x, tile.y, step);
+                  newMergingOut.push(srcEl);
+                }
               });
             }
 
-            fragment.appendChild(createTileElement(tile, step, pendingMoves));
+            // Se o bloco já existe no DOM, apenas move via translate3d (sem destruir camada GPU!)
+            const existingEl = tileElements.get(tile.id);
+            if (existingEl) {
+              setTilePosition(existingEl, tile.x, tile.y, step);
+            } else {
+              const el = createTileElement(tile, step);
+              tileElements.set(tile.id, el);
+              newElementsFragment.appendChild(el);
+            }
           }
         }
 
-        tileContainerEl.innerHTML = "";
-        tileContainerEl.appendChild(fragment);
-
-        // Força o navegador a registrar a posição inicial e dispara todos os deslizes juntos sem atraso de rAF duplo
-        if (pendingMoves.length > 0) {
-          void tileContainerEl.offsetWidth;
-          for (let i = 0; i < pendingMoves.length; i++) {
-            const m = pendingMoves[i];
-            setTilePosition(m.el, m.x, m.y, step);
+        // Remove qualquer bloco que não esteja mais ativo nem em animação de fusão
+        tileElements.forEach((el, id) => {
+          if (!activeIds.has(id)) {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            tileElements.delete(id);
           }
+        });
+
+        // Insere apenas os blocos realmente novos (surgimento ou resultado de fusão)
+        if (newElementsFragment.childNodes.length > 0) {
+          tileContainerEl.appendChild(newElementsFragment);
+        }
+
+        // Agenda a remoção dos blocos de origem da fusão logo após o deslize de 105ms
+        if (newMergingOut.length > 0) {
+          mergingElements = newMergingOut;
+          mergeCleanupTimer = setTimeout(flushMergingElements, 115);
         }
 
         scoreEl.textContent = state.score;
@@ -1299,7 +1354,7 @@
       let resizeTimer;
       window.addEventListener("resize", () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => render(0), 60);
+        resizeTimer = setTimeout(() => render(0, false), 60);
       });
 
       /* =====================================================================
@@ -1329,7 +1384,7 @@
       }, null, 2);
 
       const SW_FILE_CONTENT = [
-        'const CACHE_NAME = "2048-offline-v4";',
+        'const CACHE_NAME = "2048-offline-v5";',
         'const ASSETS = ["./", "./index.html", "./manifest.json"];',
         "",
         'self.addEventListener("install", (event) => {',
@@ -1446,7 +1501,7 @@
           addRandomTile();
           saveGame();
         }
-        render(0);
+        render(0, true);
       });
     })();
   </script>
